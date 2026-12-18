@@ -139,6 +139,42 @@ def fetch_us_rates(start):
                   for r in d["refRates"] if r.get("targetRateTo") is not None)
 
 
+# ---------------------------------------------------------------- 추세 신호
+# 2008~2026년 자료로 검증한 규칙 (research/ 폴더 참고)
+SIG_DROP = 0.20      # 보유 중 최고가 대비 이만큼 하락하고
+SIG_SELL_MA = 200    # 이 이동평균(거래일) 아래로 내려가면 매도
+SIG_BUY_MA = 250     # 매도 후에는 이 이동평균보다
+SIG_BUY_BAND = 0.05  # 이만큼 위로 올라오면 재매수
+SIG_WAIT = 40        # 단, 매도 후 최소 이만큼(거래일) 지나야 함 (곧바로 되사는 일 방지)
+
+
+def trend_signal(intl):
+    """국제 환산가(원/돈) 평일 값으로 보유/매도 상태를 계산 → {날짜: 상태}."""
+    days = [d for d in sorted(intl) if dt.date.fromisoformat(d).weekday() < 5]
+    px = [(intl[d]["iBuy"] + intl[d]["iSell"]) / 2 * intl[d]["fx"] / OZ * DON for d in days]
+    out, hold, top, since, sell_k, events = {}, 1, None, None, -10**9, []
+    for k, d in enumerate(days):
+        if k < SIG_BUY_MA - 1:
+            continue
+        p = px[k]
+        m_sell = sum(px[k - SIG_SELL_MA + 1:k + 1]) / SIG_SELL_MA
+        m_buy = sum(px[k - SIG_BUY_MA + 1:k + 1]) / SIG_BUY_MA
+        if top is None:
+            top = max(px[:k + 1])
+        if hold:
+            top = max(top, p)
+            if p < top * (1 - SIG_DROP) and p < m_sell:
+                hold, since, sell_k = 0, d, k
+                events.append({"date": d, "type": "매도", "px": round(p), "top": round(top)})
+        elif k - sell_k >= SIG_WAIT and p > m_buy * (1 + SIG_BUY_BAND):
+            hold, top, since = 1, p, d
+            events.append({"date": d, "type": "매수", "px": round(p)})
+        out[d] = {"hold": hold, "since": since, "top": round(top), "maSell": round(m_sell), "maBuy": round(m_buy),
+                  "sellLine": round(min(top * (1 - SIG_DROP), m_sell)), "buyLine": round(m_buy * (1 + SIG_BUY_BAND)),
+                  "waitLeft": 0 if hold else max(0, SIG_WAIT - (k - sell_k))}
+    return out, events
+
+
 # ---------------------------------------------------------------- 계산
 def build_rows(dom, intl, live, fx_live, kr, us):
     today = dt.date.today().isoformat()
@@ -146,6 +182,8 @@ def build_rows(dom, intl, live, fx_live, kr, us):
         dom = {**dom, today: {"time": live["time"], "dBuy": live["dBuy"], "dSell": live["dSell"]}}
         intl = {**intl, today: {"iBuy": live["iBuy"], "iSell": live["iSell"], "fx": fx_live or live["fxKgx"]}}
     idays = sorted(intl)
+    sig, events = trend_signal(intl)
+    sdays = sorted(sig)
     imid = [(d, (intl[d]["iBuy"] + intl[d]["iSell"]) / 2) for d in idays]
     ifx = [(d, intl[d]["fx"]) for d in idays]
     rows = []
@@ -171,6 +209,8 @@ def build_rows(dom, intl, live, fx_live, kr, us):
         r["dMid"] = round((r["dBuy"] / VAT + r["dSell"]) / 2)              # 국내 중간가 (부가세 제외)
         r["prem"] = round((r["dMid"] / r["ig"] - 1) * 100, 3)
         r["spr"] = round((r["dBuy"] - r["dSell"]) / r["dBuy"] * 100, 2)  # 사고 바로 팔 때 손실률
+        s = step_value([(d, sig[d]) for d in sdays], day)
+        r["sig"] = s                                                     # 추세 신호 (없으면 None)
         rows.append(r)
     # 국내 프리미엄의 1년 평균·표준편차 (그날 이전 값으로)
     for k, r in enumerate(rows):
@@ -179,8 +219,8 @@ def build_rows(dom, intl, live, fx_live, kr, us):
         r["premAvg"] = round(statistics.mean(past), 3) if len(past) >= 120 else None
         r["premSd"] = round(statistics.pstdev(past), 3) if len(past) >= 120 else None
     cut = (dt.date.today() - dt.timedelta(days=KEEP_DAYS)).isoformat()
-    need = ("g200", "fx1y", "premAvg", "kr6m", "us6m", "kr", "usHi")
-    return [r for r in rows if r["date"] >= cut and all(r[k] is not None for k in need)]
+    need = ("g200", "fx1y", "premAvg", "kr6m", "us6m", "kr", "usHi", "sig")
+    return [r for r in rows if r["date"] >= cut and all(r[k] is not None for k in need)], events
 
 
 # ---------------------------------------------------------------- 수집 전체
@@ -234,7 +274,7 @@ def collect():
         kr, kr_src = fetch_kr_rates()
         log("미국 기준금리 가져오는 중")
         us = fetch_us_rates((dt.date.today() - dt.timedelta(days=3 * 365 + 200)).isoformat())
-        rows = build_rows(dom, intl, live, fx_live, kr, us)
+        rows, events = build_rows(dom, intl, live, fx_live, kr, us)
         if not rows:
             raise RuntimeError("계산할 수 있는 날짜가 없습니다.")
         out = {
@@ -244,7 +284,9 @@ def collect():
                         "국제 금": "한국금거래소 국제 시세 XAU/USD",
                         "환율": f"과거: 한국금거래소 일별 환율 · 오늘: {fx_src}",
                         "한국 기준금리": kr_src, "미국 기준금리": "뉴욕 연준 EFFR 목표 범위"},
-            "krChanges": kr[-6:], "notes": notes, "rows": rows,
+            "krChanges": kr[-6:], "notes": notes, "events": events,
+            "rule": {"drop": SIG_DROP, "sellMa": SIG_SELL_MA, "buyMa": SIG_BUY_MA, "band": SIG_BUY_BAND, "wait": SIG_WAIT},
+            "rows": rows,
         }
         tmp = DATA_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:

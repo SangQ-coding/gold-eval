@@ -104,6 +104,20 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
 .src b{font-weight:700}
 .warn{border-left:6px solid var(--red);padding:12px 16px;background:var(--soft);margin-top:24px;max-width:none}
 
+.adv{display:grid;gap:2px;margin-top:6px}
+.adv div{background:var(--soft);padding:12px 16px}
+.adv b{display:block;margin-bottom:2px}
+.rules{margin:10px 0 0;padding-left:1.3em}
+.rules li{margin-bottom:6px;max-width:75ch}
+.bt{margin-top:12px;font-size:15px}
+.bt th,.bt td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:end}
+.bt th:first-child,.bt td:first-child{text-align:start}
+.bt thead th{border-bottom:2px solid var(--ink)}
+.bt td.win{font-weight:800;color:var(--red)}
+.strip{display:flex;gap:1px;height:10px;margin-top:6px}
+.strip i{flex:1;background:var(--line)}
+.strip i.h{background:var(--red)}
+.key{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;vertical-align:-1px}
 @media(max-width:820px){
  .board{grid-template-columns:minmax(0,1fr)}
  .read{border-right:0;padding-right:0;border-bottom:1px solid var(--line)}
@@ -129,9 +143,46 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
  <div class="wrap err" id="err"></div>
 </header>
 
+<section class="band" id="signal">
+ <div class="wrap">
+  <div class="lede"><h2>매매 신호</h2><span class="note">2008~2026년 자료로 검증한 추세 규칙 · 기준일 <span id="sAsof">–</span></span></div>
+  <div class="board">
+   <div class="read">
+    <div class="side">지금 규칙의 상태</div>
+    <div class="big" id="sBig"></div>
+    <div class="split" id="sSplit"></div>
+    <div class="adv" id="sAdv"></div>
+   </div>
+   <div class="cells" id="sCells"></div>
+  </div>
+
+  <div style="margin-top:34px">
+   <h3>규칙</h3>
+   <p class="note">값은 모두 국제 환산가(국제 금값 × 환율, 원/돈) 기준입니다. 국내 소매가 대신 이 값을 쓰는 이유는 18년치 자료가 있어 검증할 수 있기 때문입니다.</p>
+   <ol class="rules" id="sRules"></ol>
+  </div>
+
+  <div style="margin-top:34px">
+   <h3>과거 검증 결과</h3>
+   <p class="note">2008-01 ~ 2026-12. 매매 비용을 빼고, 현금으로 있는 동안은 한국 기준금리만큼 이자를 받는다고 계산했습니다. 1배 = 원금 그대로.</p>
+   <div class="scroll"><table class="bt">
+    <thead><tr><th>구분</th><th>이 규칙</th><th>계속 보유</th></tr></thead>
+    <tbody>
+     <tr><td>KRX 금시장 (매매 비용 약 0.3%)</td><td class="win">6.33배 · 최대 낙폭 −29% · 매도 5번</td><td>6.17배 · 최대 낙폭 −42%</td></tr>
+     <tr><td>한국금거래소 소매 (살때가 팔때보다 약 15% 비쌈)</td><td>3.24배 · 최대 낙폭 −38%</td><td class="win">5.39배 · 최대 낙폭 −42%</td></tr>
+     <tr><td>2026-01-29 고점에 샀다면 지금 · KRX</td><td class="win">0.81배</td><td>0.65배</td></tr>
+     <tr><td>2026-01-29 고점에 샀다면 지금 · 소매</td><td class="win">0.71배</td><td>0.57배</td></tr>
+    </tbody>
+   </table></div>
+   <p class="note" style="margin-top:10px">소매로 사고팔면 한 번 왕복할 때마다 약 15%가 사라져, 18년 전체로는 계속 보유하는 쪽이 나았습니다. 이 규칙은 큰 하락을 피하는 용도이고, 자주 사고파는 데 쓰면 손해입니다. 고점에서 정확히 파는 규칙은 없습니다. 이 규칙도 고점보다 약 20% 내려간 뒤에 매도합니다.</p>
+  </div>
+ </div>
+</section>
+
 <section class="band" id="board">
  <div class="wrap">
-  <div class="lede"><h2>오늘의 평가</h2><span class="note">기준일 <span id="asof">–</span> · 국내 시세는 순금 1돈(3.75g)</span></div>
+  <div class="lede"><h2>가격 적정성 점수 <span class="note">참고 지표</span></h2><span class="note">기준일 <span id="asof">–</span> · 국내 시세는 순금 1돈(3.75g)</span></div>
+  <p class="note">국내 프리미엄·환율·금리·200일 평균으로 "지금 가격이 비싼가 싼가"를 매긴 점수입니다. 쌀 때 사는 성격이라 2026년처럼 계속 내려가는 장에서는 매도 신호를 내지 못했습니다. 매매 시점은 위의 매매 신호를 보세요.</p>
   <div class="board">
    <div class="read">
     <div class="side" id="side"></div>
@@ -155,8 +206,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
 
 <section class="band" id="trend">
  <div class="wrap">
-  <h2>매수 % 추이</h2>
-  <p class="note">최근 1년, 하루 한 칸. 가운데 점선이 50%(중립)이고, 위로 올라갈수록 매수, 아래로 내려갈수록 매도 쪽입니다. 막대에 마우스를 올리면 그날 값이 보입니다.</p>
+  <h2>추이</h2>
+  <p class="note">최근 1년, 하루 한 칸. 위 띠는 매매 신호<span class="key" style="background:var(--red)"></span>보유<span class="key" style="background:var(--line)"></span>현금이고, 아래 막대는 적정성 점수의 매수 %입니다(가운데 점선이 50%). 마우스를 올리면 그날 값이 보입니다.</p>
+  <div class="strip" id="strip"></div>
   <div class="chart" id="chart"></div>
   <div class="cx"><span id="c0"></span><span id="c1"></span></div>
   <div id="tip" class="note"></div>
@@ -195,7 +247,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
  <div class="wrap">
   <h2>데이터 출처</h2>
   <ul class="src" id="src"></ul>
-  <p class="warn">매수·매도 %는 정해진 산식으로 계산한 개인 참고용 지표이며 투자 자문이 아닙니다. 실제 거래 가격과 조건은 매장에서 확인하세요.</p>
+  <p class="warn">매매 신호와 매수·매도 %는 과거 자료와 정해진 산식으로 계산한 개인 참고용 지표이며 투자 자문이 아닙니다. 과거 성과가 앞으로의 수익을 보장하지 않습니다. 실제 거래 가격과 조건은 매장에서 확인하세요.</p>
  </div>
 </section>
 
@@ -232,12 +284,45 @@ function score(r){
 }
 function delta(a,b,fmt){const v=a-b;if(Math.abs(v)<1e-9)return '<span class="dn">전일과 같음</span>';return `<span class="${v>0?'up':'dn'}">${v>0?'▲':'▼'} ${fmt(Math.abs(v))} 전일 대비</span>`}
 
+function renderSignal(t){
+ const s=t.sig,R=D.rule||{drop:.2,sellMa:200,buyMa:250,band:.05,wait:40},ev=D.events||[],last=ev[ev.length-1];
+ const gap=(a,b)=>sgn(+((a/b-1)*100).toFixed(1))+'%';
+ const days=s.since?Math.round((new Date(t.date)-new Date(s.since))/864e5):null;
+ $('#sAsof').textContent=t.date;
+ $('#sBig').textContent=s.hold?'보유':'현금';
+ $('#sSplit').innerHTML=s.since?`${esc(s.since)} ${s.hold?'매수':'매도'} 신호 이후 ${days}일째`:`최근 2년 동안 매도 신호 없음 · 계속 보유 구간`;
+ const sold=last&&last.type==='매도'?`매도 신호가 난 날 국제 환산가는 ${won(last.px)}원이었고, 지금은 그보다 ${gap(t.ig,last.px)} 입니다. `:'';
+ const A=s.hold?[
+  ['보유 중이라면','계속 보유합니다. '+`국제 환산가가 <b style="display:inline">${won(s.sellLine)}원</b> 아래로 내려가면 매도 신호가 납니다 (지금보다 ${gap(s.sellLine,t.ig)}).`],
+  ['아직 없다면','상승 추세 구간입니다. 다만 소매로 사면 살때 가격이 약 15% 비싸 단기 매매로는 손해이니, 오래 들고 갈 생각일 때 나눠 사세요.']
+ ]:[
+  ['보유 중이라면',`규칙은 현금 구간입니다. ${sold}이미 많이 내려온 뒤라 지금 팔지는 남은 하락 위험과 ${esc(t.spr.toFixed(0))}% 매매 손실을 함께 보고 판단하세요.`],
+  ['아직 없다면',`매수를 기다립니다. 국제 환산가가 <b style="display:inline">${won(s.buyLine)}원</b>(${R.buyMa}일 평균 +${R.band*100}%) 위로 올라오면 매수 신호가 납니다 (지금보다 ${gap(s.buyLine,t.ig)}).`+(s.waitLeft?` 단, 매도 후 ${R.wait}거래일이 지나야 하므로 ${s.waitLeft}거래일 더 기다립니다.`:'')]
+ ];
+ $('#sAdv').innerHTML=A.map(a=>`<div><b>${a[0]}</b>${a[1]}</div>`).join('');
+ const C=[
+  ['국제 환산가 · 오늘','원/돈',won(t.ig),`국내 팔때 ${won(t.dSell)}원`],
+  ['보유 구간 최고가','원/돈',won(s.top),`최고가 대비 ${gap(t.ig,s.top)}`],
+  [`${R.sellMa}일 평균`,'원/돈',won(s.maSell),`오늘 가격은 ${gap(t.ig,s.maSell)}`],
+  [`${R.buyMa}일 평균`,'원/돈',won(s.maBuy),`오늘 가격은 ${gap(t.ig,s.maBuy)}`],
+  [s.hold?'매도 신호선':'재매수 신호선','원/돈',won(s.hold?s.sellLine:s.buyLine),`지금보다 ${gap(s.hold?s.sellLine:s.buyLine,t.ig)}`],
+  ['최근 신호','',last?`${last.type} ${esc(last.date.slice(2))}`:'없음',last?`국제 환산가 ${won(last.px)}원`+(last.top?` · 고점 ${won(last.top)}원`:''):'최근 2년 기준']
+ ];
+ $('#sCells').innerHTML=C.map(c=>`<div class="cell"><div class="l">${c[0]}</div><div class="v">${c[2]} <small>${c[1]}</small></div><div class="d">${c[3]}</div></div>`).join('');
+ $('#sRules').innerHTML=[
+  `<b>매도</b>: 보유 중 최고가보다 ${R.drop*100}% 이상 내려가고, 동시에 ${R.sellMa}일 평균 아래로 떨어지면 판다.`,
+  `<b>재매수</b>: 판 뒤 ${R.wait}거래일(약 두 달)이 지나고, ${R.buyMa}일 평균보다 ${R.band*100}% 이상 위로 올라오면 다시 산다.`,
+  `그 밖의 날에는 아무것도 하지 않는다. 18년 동안 매도는 5번뿐이었다 (2008·2009·2013·2021·2026년).`
+ ].map(x=>`<li>${x}</li>`).join('');
+}
+
 function render(){
  if(!rows.length)return;
  rows.forEach(score);
  const t=rows[rows.length-1],y=rows[rows.length-2]||t,sell=100-t.buy,buySide=t.buy>=50;
+ if(t.sig)renderSignal(t);else $('#signal').style.display='none';
  $('#asof').textContent=t.date;
- $('#side').textContent=buySide?'매수 추천':'매도 추천';
+ $('#side').textContent=buySide?'적정성: 매수 쪽':'적정성: 매도 쪽';
  $('#big').innerHTML=`${buySide?t.buy:sell}<small>%</small>`;
  $('#split').innerHTML=`매수 <b>${t.buy}%</b> · 매도 ${sell}% · 종합 점수 ${sgn(+t.S.toFixed(1))} (전일 ${sgn(+y.S.toFixed(1))})`;
  $('#verdict').textContent=verdict(t.buy);
@@ -264,13 +349,14 @@ function render(){
  const yr=rows.slice(-365).filter(r=>r.date>=new Date(Date.now()-365*864e5).toLocaleDateString('sv-SE'));
  const m=Math.max(10,...yr.map(r=>Math.abs(r.buy-50)));
  $('#chart').innerHTML=yr.map((r,i)=>`<div data-i="${i}"><i class="${r.buy>=50?'p':'m'}" style="height:${Math.abs(r.buy-50)/m*50}%"></i></div>`).join('')+`<span class="yl" style="top:0">매수 ${50+m}%</span><span class="yl" style="bottom:0">${50-m}%</span>`;
- $('#chart').onmousemove=e=>{const d=e.target.closest('[data-i]');if(d){const r=yr[+d.dataset.i];$('#tip').textContent=`${r.date} · 매수 ${r.buy}% · ${verdict(r.buy)} · 살때 ${won(r.dBuy)}원 · 프리미엄 ${pct(r.prem)}`}};
+ $('#chart').onmousemove=e=>{const d=e.target.closest('[data-i]');if(d){const r=yr[+d.dataset.i];$('#tip').textContent=`${r.date} · 신호 ${r.sig?(r.sig.hold?'보유':'현금'):'–'} · 매수 ${r.buy}% · ${verdict(r.buy)} · 살때 ${won(r.dBuy)}원 · 프리미엄 ${pct(r.prem)}`}};
+ $('#strip').innerHTML=yr.map(r=>`<i class="${r.sig&&r.sig.hold?'h':''}"></i>`).join('');
  $('#c0').textContent=yr[0]?.date||'';$('#c1').textContent=yr[yr.length-1]?.date||'';
 
  const cols=[
   ['날짜',r=>r.date],['국내 살때',r=>won(r.dBuy)],['국내 팔때',r=>won(r.dSell)],['국제 살때',r=>usd(r.iBuy)],['국제 팔때',r=>usd(r.iSell)],
   ['원/달러',r=>r.fx.toFixed(1)],['한국 금리',r=>pct(r.kr)],['미국 금리',r=>`${r.usLo.toFixed(2)}–${r.usHi.toFixed(2)}%`],['국제 환산가',r=>won(r.ig)],
-  ['프리미엄',r=>pct(r.prem)],['점수',r=>sgn(+r.S.toFixed(1))],['매수 %',null],['판정',r=>verdict(r.buy)]
+  ['프리미엄',r=>pct(r.prem)],['매매 신호',r=>r.sig?(r.sig.hold?'보유':'현금'):'–'],['점수',r=>sgn(+r.S.toFixed(1))],['매수 %',null],['판정',r=>verdict(r.buy)]
  ];
  const L='ABCDEFGHIJKLMNOP',list=[...rows].reverse(),shown=showAll?list:list.slice(0,30);
  $('#grid').innerHTML=`<thead><tr><th class="rn"></th>${cols.map((c,i)=>`<th>${L[i]}</th>`).join('')}</tr><tr><th class="rn">1</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${shown.map((r,i)=>`<tr${i?'':' class="today"'}><td class="rn">${i+2}</td>${cols.map(c=>`<td>${c[1]?esc(c[1](r)):`<span class="bar"><i style="width:${r.buy}%"></i><span>${r.buy}%</span></span>`}</td>`).join('')}</tr>`).join('')}</tbody>`;

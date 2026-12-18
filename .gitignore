@@ -2,3 +2,4 @@ __pycache__/
 *.tmp
 gold-eval-draft.html
 update_log.txt
+research/*.json
