@@ -40,7 +40,9 @@ KGX = "https://www.koreagoldx.co.kr"
 BOK_RATE_URL = "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643"
 ECOS_KEY = os.environ.get("ECOS_API_KEY") or "sample"   # 키가 없으면 ECOS 공개 샘플 키(최대 10줄)
 NYFED_URL = "https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?startDate={}&endDate={}"
-YAHOO_FX = "https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?range=5d&interval=1d"
+UST_URL = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+           "{0}/all?type=daily_treasury_yield_curve&field_tdr_date_value={0}&page&_format=csv")
+YAHOO_FX ="https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?range=5d&interval=1d"
 
 OZ, DON, VAT = 31.1035, 3.75, 1.1
 KEEP_DAYS = 2 * 365          # 화면에 남길 기간 (기준값 계산에는 3년치를 씀)
@@ -139,6 +141,24 @@ def fetch_us_rates(start):
                   for r in d["refRates"] if r.get("targetRateTo") is not None)
 
 
+def fetch_us2y(first_year):
+    """미 재무부 일별 국채금리 중 2년물 → [(날짜, 금리)] 오름차순.
+    기준금리보다 먼저 움직이는 시장 금리로, 과거 검증에서 금값과 반대로 움직였습니다 (research/run6·7)."""
+    out = {}
+    for y in range(first_year, dt.date.today().year + 1):
+        lines = http_get(UST_URL.format(y)).splitlines()
+        head = [h.strip().strip('"') for h in lines[0].split(",")]
+        c = head.index("2 Yr")
+        for ln in lines[1:]:
+            v = ln.split(",")
+            if len(v) > c and v[c].strip():
+                m, d, yy = v[0].strip('"').split("/")
+                out[f"{yy}-{m}-{d}"] = float(v[c])
+    if len(out) < 200:
+        raise RuntimeError("미국 2년물 금리 자료가 너무 적습니다")
+    return sorted(out.items())
+
+
 # ---------------------------------------------------------------- 추세 신호
 # 2008~2026년 자료로 검증한 규칙 (research/ 폴더 참고)
 SIG_DROP = 0.20      # 보유 중 최고가 대비 이만큼 하락하고
@@ -177,7 +197,7 @@ def trend_signal(intl):
 
 
 # ---------------------------------------------------------------- 계산
-def build_rows(dom, intl, live, fx_live, kr, us):
+def build_rows(dom, intl, live, fx_live, kr, us, us2=None, prev=None):
     today = dt.date.today().isoformat()
     if live:
         dom = {**dom, today: {"time": live["time"], "dBuy": live["dBuy"], "dSell": live["dSell"]}}
@@ -212,6 +232,14 @@ def build_rows(dom, intl, live, fx_live, kr, us):
         r["spr"] = round((r["dBuy"] - r["dSell"]) / r["dBuy"] * 100, 2)  # 사고 바로 팔 때 손실률
         s = step_value([(d, sig[d]) for d in sdays], day)
         r["sig"] = s                                                     # 추세 신호 (없으면 None)
+        # 미국 2년물: 한국 오전에는 미국 전날 종가까지만 알 수 있으므로 '그날 이전' 값을 씀
+        if us2:
+            day0 = dt.date.fromisoformat(day)
+            r["u2"] = step_value(us2, (day0 - dt.timedelta(days=1)).isoformat())
+            r["u2_3m"] = step_value(us2, (day0 - dt.timedelta(days=92)).isoformat())
+        else:                                                            # 받지 못한 날: 직전 data.json 값 유지
+            p = (prev or {}).get(day) or (prev or {}).get("_last") or {}
+            r["u2"], r["u2_3m"] = p.get("u2"), p.get("u2_3m")
         rows.append(r)
     # 국내 프리미엄의 1년 평균·표준편차 (그날 이전 값으로)
     for k, r in enumerate(rows):
@@ -275,7 +303,18 @@ def collect():
         kr, kr_src = fetch_kr_rates()
         log("미국 기준금리 가져오는 중")
         us = fetch_us_rates((dt.date.today() - dt.timedelta(days=3 * 365 + 200)).isoformat())
-        rows, events = build_rows(dom, intl, live, fx_live, kr, us)
+        log("미국 2년물 국채금리 가져오는 중")
+        prev = None
+        try:
+            us2 = fetch_us2y(dt.date.today().year - 2)
+        except Exception as e:
+            us2 = None
+            old = (load_data() or {}).get("rows") or []
+            prev = {r["date"]: r for r in old if r.get("u2") is not None}
+            if prev:
+                prev["_last"] = old[-1]
+            notes.append(f"미국 2년물 금리를 받지 못해 직전 값을 그대로 썼습니다 ({type(e).__name__}).")
+        rows, events = build_rows(dom, intl, live, fx_live, kr, us, us2, prev)
         if not rows:
             raise RuntimeError("계산할 수 있는 날짜가 없습니다.")
         out = {
@@ -284,7 +323,8 @@ def collect():
             "sources": {"국내 금": "한국금거래소 순금 시세 (koreagoldx.co.kr)",
                         "국제 금": "한국금거래소 국제 시세 XAU/USD",
                         "환율": f"과거: 한국금거래소 일별 환율 · 오늘: {fx_src}",
-                        "한국 기준금리": kr_src, "미국 기준금리": "뉴욕 연준 EFFR 목표 범위"},
+                        "한국 기준금리": kr_src, "미국 기준금리": "뉴욕 연준 EFFR 목표 범위",
+                        "미국 2년물": "미 재무부 일별 국채금리 (home.treasury.gov)"},
             "krChanges": kr[-6:], "notes": notes, "events": events,
             "rule": {"drop": SIG_DROP, "sellMa": SIG_SELL_MA, "buyMa": SIG_BUY_MA, "band": SIG_BUY_BAND, "wait": SIG_WAIT},
             "rows": rows,

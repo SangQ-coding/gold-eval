@@ -207,7 +207,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
 <section class="band" id="board">
  <div class="wrap">
   <div class="lede"><h2>가격 적정성 점수</h2><span class="note">기준일 <span id="asof">–</span> · 국내 시세는 순금 1돈(3.75g)</span></div>
-  <p class="note">추세·1년 최고가와의 거리·국내 프리미엄으로 "지금 사기에 좋은가"를 0~100%로 매긴 점수입니다. 2026-12에 과거 18년 자료로 다시 검증해 산식을 바꿨습니다(아래 산식과 가중치 참고).</p>
+  <p class="note">추세·1년 최고가와의 거리·미국 시장금리 방향·국내 프리미엄으로 "지금 사기에 좋은가"를 0~100%로 매긴 점수입니다. 2026-12에 과거 18년 자료로 다시 검증해 산식을 바꿨습니다(아래 산식과 가중치 참고).</p>
   <div class="board">
    <div class="read">
     <div class="side" id="side"></div>
@@ -257,7 +257,10 @@ input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
   <p>요인마다 −100(강한 매도 신호) ~ +100(강한 매수 신호) 점수를 매기고 가중 평균합니다. 가중치를 움직이면 이 브라우저에 기억되고, 위 화면과 기록이 바로 다시 계산됩니다.</p>
   <h3>2026-12 산식 변경</h3>
   <p>예전 산식(프리미엄·환율·금리·200일 평균 역방향)을 2005~2026년 자료로 검증해 보니 거꾸로 맞혔습니다. 매수 쪽이라고 한 날은 120거래일 뒤 평균 +2.3%, 매도 쪽이라고 한 날은 +7.8%였습니다. 2026년 하락 내내 "싸졌으니 사라"는 쪽으로 기울었던 이유입니다.</p>
-  <p>새 산식은 실제로 앞을 맞힌 요인만 씁니다. 같은 검증에서 매수 쪽(55% 이상)은 120거래일 뒤 평균 +8.7%, 매도 쪽(45% 미만)은 +2.9%였습니다. 환율 수준과 한미 금리 방향은 예측력이 없어 기본 비중을 0으로 두었고, 값은 위 칸에 그대로 보여 줍니다.</p>
+  <p>새 산식은 실제로 앞을 맞힌 요인만 씁니다. 같은 검증에서 매수 쪽(55% 이상)은 120거래일 뒤 평균 +8.7%, 매도 쪽(45% 미만)은 +2.9%였습니다. 환율 수준과 한미 <b>기준금리</b> 방향은 예측력이 없어 기본 비중을 0으로 두었고, 값은 위 칸에 그대로 보여 줍니다.</p>
+  <h3>금리 요인 추가 (2026-12)</h3>
+  <p>금리가 금값에 영향이 없다는 뜻은 아닙니다. 기준금리는 시장이 미리 반영해서 실제로 바뀔 때는 이미 늦을 뿐, 시장금리는 금값과 분명하게 반대로 움직였습니다. 2003~2026년에 3개월 동안 미국 10년 실질금리가 1%p 오르면 금값(달러)은 평균 13% 내렸고(상관 −0.57), 2년물이 떨어지는 국면에서 금은 연 +35%, 오르는 국면에서는 연 +6%였습니다. 2026년에도 2년물이 3.47%에서 4.71%로 오르는 동안 금은 14% 내렸습니다.</p>
+  <p>그래서 "미국 2년물 국채금리의 3개월 변화"를 비중 30으로 넣었습니다. 2005~2026년 검증에서 120거래일 뒤 수익률과의 순위상관이 +0.23에서 +0.26으로, 점수 상위 20%의 평균 수익이 +9.1%에서 +11.1%로 나아졌습니다. 다만 금리 수준 자체는 2022년 이후 금값을 설명하지 못해(실질금리 2%대에서도 금이 크게 오름) 수준이 아닌 방향만 씁니다. 매매 신호(보유/관망)에 금리 조건을 더한 시험은 오히려 성과가 나빠져 신호 규칙은 그대로 두었습니다.</p>
   <div class="formula">
    <div><b>국제 환산가</b><span>국제 금 중간가(USD/oz) × 원/달러 ÷ 31.1035 × 3.75 = 원/돈</span></div>
    <div><b>국내 중간가</b><span>(살때 ÷ 1.1 + 팔때) ÷ 2, 살때에 붙은 부가세 10%를 빼고 비교</span></div>
@@ -292,12 +295,13 @@ const mid=r=>(r.iBuy+r.iSell)/2;
 const LOCAL=["localhost","127.0.0.1"].includes(location.hostname);
 
 const F=[
- {k:'trend',name:'추세',w:40,rule:'1돈 값이 200일 평균보다 높으면 매수 쪽, 낮으면 매도 쪽 (오르는 흐름을 따라감)',f:r=>clamp((r.ig/r.sig.maSell-1)*500),show:r=>`1돈 ${won(r.ig)}원 · 200일 평균 ${won(r.sig.maSell)}원`},
- {k:'high',name:'1년 최고가와의 거리',w:40,rule:'최고가 근처면 매수 쪽, 10% 넘게 내려가 있으면 매도 쪽',f:r=>clamp(100+(r.ig/r.sig.hi52-1)*1000),show:r=>`1년 최고가 ${won(r.sig.hi52)}원보다 ${pct((r.ig/r.sig.hi52-1)*100)}`},
+ {k:'trend',name:'추세',w:35,rule:'1돈 값이 200일 평균보다 높으면 매수 쪽, 낮으면 매도 쪽 (오르는 흐름을 따라감)',f:r=>clamp((r.ig/r.sig.maSell-1)*500),show:r=>`1돈 ${won(r.ig)}원 · 200일 평균 ${won(r.sig.maSell)}원`},
+ {k:'high',name:'1년 최고가와의 거리',w:35,rule:'최고가 근처면 매수 쪽, 10% 넘게 내려가 있으면 매도 쪽',f:r=>clamp(100+(r.ig/r.sig.hi52-1)*1000),show:r=>`1년 최고가 ${won(r.sig.hi52)}원보다 ${pct((r.ig/r.sig.hi52-1)*100)}`},
+ {k:'rate',name:'미국 시장금리 방향',w:30,rule:'미국 2년물 국채금리가 3개월 전보다 오르면 매도 쪽, 내리면 매수 쪽 (금리가 오르면 이자 없는 금의 매력이 줄어듦) · 0.5%p 오르면 −100',f:r=>r.u2==null||r.u2_3m==null?null:clamp(-(r.u2-r.u2_3m)*200),show:r=>r.u2==null||r.u2_3m==null?'자료 없음':`2년물 ${r.u2_3m.toFixed(2)}% → ${r.u2.toFixed(2)}% (3개월 ${sgn(+(r.u2-r.u2_3m).toFixed(2))}%p)`},
  {k:'prem',name:'국내 프리미엄',w:20,rule:'1년 평균보다 높으면 매도 쪽 (국내에서 비싸게 사는 셈)',f:r=>clamp(-(r.prem-r.premAvg)/(r.premSd||1)*40),show:r=>`${pct(r.prem)} · 1년 평균 ${pct(r.premAvg)}`},
  {k:'fx',name:'환율 수준',w:0,rule:'1년 평균보다 높으면 매도 쪽 · 과거 검증에서 예측력 없음',f:r=>clamp(-(r.fx/r.fx1y-1)*1000),show:r=>`${r.fx.toFixed(1)}원 · 1년 평균 ${r.fx1y.toFixed(1)}원`},
- {k:'us',name:'미국 금리 방향',w:0,rule:'6개월 전보다 올랐으면 매도 쪽 · 과거 검증에서 예측력 없음',f:r=>clamp(-(r.usHi-r.us6m)*100),show:r=>`상단 ${r.us6m.toFixed(2)}% → ${r.usHi.toFixed(2)}% (6개월)`},
- {k:'kr',name:'한국 금리 방향',w:0,rule:'6개월 전보다 올랐으면 매도 쪽 · 과거 검증에서 예측력 없음',f:r=>clamp(-(r.kr-r.kr6m)*100),show:r=>`${r.kr6m.toFixed(2)}% → ${r.kr.toFixed(2)}% (6개월)`}
+ {k:'us',name:'미국 기준금리 방향',w:0,rule:'6개월 전보다 올랐으면 매도 쪽 · 기준금리는 시장이 미리 반영해 늦게 움직여서 위 시장금리로 대신함',f:r=>clamp(-(r.usHi-r.us6m)*100),show:r=>`상단 ${r.us6m.toFixed(2)}% → ${r.usHi.toFixed(2)}% (6개월)`},
+ {k:'kr',name:'한국 기준금리 방향',w:0,rule:'6개월 전보다 올랐으면 매도 쪽 · 과거 검증에서 예측력 없음',f:r=>clamp(-(r.kr-r.kr6m)*100),show:r=>`${r.kr6m.toFixed(2)}% → ${r.kr.toFixed(2)}% (6개월)`}
 ];
 const DEF=Object.fromEntries(F.map(f=>[f.k,f.w]));
 try{const s=JSON.parse(localStorage.getItem('gold-weights-v2')||'null');if(s)F.forEach(f=>{if(typeof s[f.k]==='number')f.w=s[f.k]})}catch(e){}
@@ -307,8 +311,8 @@ let D=null,rows=[],showAll=false;
 
 function score(r){
  r.sc=F.map(f=>f.f(r));
- const tw=F.reduce((a,f)=>a+f.w,0)||1;
- r.S=F.reduce((a,f,i)=>a+f.w*r.sc[i],0)/tw;
+ const tw=F.reduce((a,f,i)=>a+(r.sc[i]==null?0:f.w),0)||1;   // 자료가 없는 요인은 빼고 계산
+ r.S=F.reduce((a,f,i)=>a+(r.sc[i]==null?0:f.w*r.sc[i]),0)/tw;
  r.buy=Math.round((r.S+100)/2);
 }
 function delta(a,b,fmt){const v=a-b;if(Math.abs(v)<1e-9)return '<span class="dn">전일과 같음</span>';return `<span class="${v>0?'up':'dn'}">${v>0?'▲':'▼'} ${fmt(Math.abs(v))} 전일 대비</span>`}
@@ -368,14 +372,14 @@ function render(){
   ['국제 금 살때','USD/oz',usd(t.iBuy),delta(t.iBuy,y.iBuy,usd)],
   ['국제 금 팔때','USD/oz',usd(t.iSell),delta(t.iSell,y.iSell,usd)],
   ['원/달러 환율','원',t.fx.toFixed(1),delta(t.fx,y.fx,v=>v.toFixed(1))],
-  ['기준금리 한국 · 미국','%',`${t.kr.toFixed(2)} · ${t.usLo.toFixed(2)}–${t.usHi.toFixed(2)}`,`한미 금리차 ${sgn(+(t.kr-t.usHi).toFixed(2))}%p (미국 상단 기준)`],
+  ['기준금리 한국 · 미국','%',`${t.kr.toFixed(2)} · ${t.usLo.toFixed(2)}–${t.usHi.toFixed(2)}`,t.u2!=null&&t.u2_3m!=null?`미국 2년물 ${t.u2.toFixed(2)}% · 3개월 ${sgn(+(t.u2-t.u2_3m).toFixed(2))}%p`:`한미 금리차 ${sgn(+(t.kr-t.usHi).toFixed(2))}%p (미국 상단 기준)`],
   ['국제 환산가 · 적정가','원/돈',won(t.ig),`국내 중간가 ${won(t.dMid)}원 (부가세 제외)`],
   ['국내 프리미엄','%',t.prem.toFixed(2),`사고 바로 팔면 ${t.spr.toFixed(1)}% 손실`]
  ];
  $('#cells').innerHTML=C.map(c=>`<div class="cell"><div class="l">${c[0]}</div><div class="v">${esc(c[2])} <small>${c[1]}</small></div><div class="d">${c[3]}</div></div>`).join('');
 
  const tw=F.reduce((a,f)=>a+f.w,0)||1;
- $('#factors').innerHTML=F.map((f,i)=>{const s=t.sc[i],w=Math.abs(s)/2;
+ $('#factors').innerHTML=F.map((f,i)=>{const s=t.sc[i]??0,w=Math.abs(s)/2;
   return `<div class="frow"${f.w?'':' style="opacity:.45"'}><div class="lab"><div class="n">${f.name}</div><div class="s">${esc(f.show(t))}</div></div><div class="track"><i class="${s>=0?'p':'m'}" style="${s>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></i></div><div class="num">${sgn(Math.round(s))}</div><div class="num">${Math.round(f.w/tw*100)}%</div></div>`}).join('');
 
  const yr=rows.slice(-365).filter(r=>r.date>=new Date(Date.now()-365*864e5).toLocaleDateString('sv-SE'));
@@ -387,7 +391,7 @@ function render(){
 
  const cols=[
   ['날짜',r=>r.date],['국내 살때',r=>won(r.dBuy)],['국내 팔때',r=>won(r.dSell)],['국제 살때',r=>usd(r.iBuy)],['국제 팔때',r=>usd(r.iSell)],
-  ['원/달러',r=>r.fx.toFixed(1)],['한국 금리',r=>pct(r.kr)],['미국 금리',r=>`${r.usLo.toFixed(2)}–${r.usHi.toFixed(2)}%`],['국제 환산가',r=>won(r.ig)],
+  ['원/달러',r=>r.fx.toFixed(1)],['한국 금리',r=>pct(r.kr)],['미국 금리',r=>`${r.usLo.toFixed(2)}–${r.usHi.toFixed(2)}%`],['미 2년물',r=>r.u2==null?'–':pct(r.u2)],['국제 환산가',r=>won(r.ig)],
   ['프리미엄',r=>pct(r.prem)],['매매 신호',r=>r.sig?(r.sig.hold?'보유':'관망'):'–'],['점수',r=>sgn(+r.S.toFixed(1))],['매수 %',null],['판정',r=>verdict(r.buy)]
  ];
  const L='ABCDEFGHIJKLMNOP',list=[...rows].reverse(),shown=showAll?list:list.slice(0,30);
