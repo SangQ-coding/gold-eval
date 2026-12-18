@@ -170,6 +170,7 @@ def trend_signal(intl):
             hold, top, since = 1, p, d
             events.append({"date": d, "type": "매수", "px": round(p)})
         out[d] = {"hold": hold, "since": since, "top": round(top), "maSell": round(m_sell), "maBuy": round(m_buy),
+                  "hi52": round(max(px[max(0, k - 251):k + 1])),
                   "sellLine": round(min(top * (1 - SIG_DROP), m_sell)), "buyLine": round(m_buy * (1 + SIG_BUY_BAND)),
                   "waitLeft": 0 if hold else max(0, SIG_WAIT - (k - sell_k))}
     return out, events
