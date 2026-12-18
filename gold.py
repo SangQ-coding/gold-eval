@@ -10,7 +10,9 @@
     미국 기준금리 : 뉴욕 연준 EFFR 자료의 목표 범위
 - 처음 실행할 때 최근 3년치를 한 번에 받아 표를 채우고, 이후에는 매일 오늘 값을 더합니다.
 - 실행하면 http://localhost:8766 에서 화면을 볼 수 있습니다.
-- "python gold.py --collect" 는 수집만 하고 끝납니다 (GitHub Actions용).
+- "python gold.py --collect" 는 수집만 하고 끝납니다.
+- "--publish" 를 붙이면 수집한 data.json을 GitHub 저장소에 올려 웹 주소(GitHub Pages)도 갱신합니다.
+  한국금거래소가 해외 서버(GitHub Actions)의 접속을 막기 때문에, 수집은 국내 PC에서 하고 결과만 올립니다.
 
 Python 기본 기능만 사용하므로 추가 설치가 필요 없습니다.
 """
@@ -21,6 +23,7 @@ import os
 import re
 import socketserver
 import statistics
+import subprocess
 import sys
 import threading
 import time
@@ -43,6 +46,7 @@ OZ, DON, VAT = 31.1035, 3.75, 1.1
 KEEP_DAYS = 2 * 365          # 화면에 남길 기간 (기준값 계산에는 3년치를 씀)
 COLLECT_HOUR = 11            # 이 시각 이후에 그날 값을 가져옴 (한국금거래소 오전 고시 뒤)
 MIN_MANUAL_GAP_MIN = 30
+PUBLISH = "--publish" in sys.argv   # 수집 후 GitHub에 올릴지
 
 state = {"running": False, "last_error": None, "progress": ""}
 lock = threading.Lock()
@@ -187,6 +191,27 @@ def load_data():
         return json.load(f)
 
 
+def publish():
+    """data.json을 GitHub 저장소에 올립니다. 이 폴더가 git 저장소일 때만."""
+    if not os.path.isdir(os.path.join(HERE, ".git")):
+        log("GitHub 올리기 건너뜀: 이 폴더가 git 저장소가 아닙니다.")
+        return
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=HERE, capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+    git("add", "data.json")
+    if git("diff", "--cached", "--quiet").returncode == 0:
+        log("GitHub: 바뀐 데이터가 없어 올리지 않았습니다.")
+        return
+    git("commit", "-q", "-m", f"데이터 갱신 {dt.datetime.now():%Y-%m-%d %H:%M}")
+    git("pull", "--rebase", "-q")
+    r = git("push", "-q")
+    if r.returncode:
+        raise RuntimeError("GitHub 올리기 실패: " + (r.stderr or r.stdout).strip()[:300])
+    log("GitHub에 올렸습니다. 웹 주소는 1~2분 뒤 바뀝니다.")
+
+
 def collect():
     with lock:
         if state["running"]:
@@ -227,6 +252,8 @@ def collect():
         os.replace(tmp, DATA_FILE)
         last = rows[-1]
         log(f'완료: {len(rows)}일 · 오늘 살때 {last["dBuy"]:,}원 · 팔때 {last["dSell"]:,}원 · 환율 {last["fx"]} ({out["updatedAt"]})')
+        if PUBLISH:
+            publish()
     except Exception as e:
         state["last_error"] = f"{type(e).__name__}: {e}"
         state["progress"] = ""

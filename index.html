@@ -283,7 +283,9 @@ function render(){
 
 function renderMeta(){
  const t=rows[rows.length-1];
- $('#upd').textContent=`${D.updatedAt} 업데이트 · 한국금거래소 고시 ${D.goldTime} · 매일 11:40 자동 갱신`;
+ $('#upd').textContent=`${D.updatedAt} 업데이트 · 한국금거래소 고시 ${D.goldTime} · 매일 11:40 갱신`;
+ const today=new Date().toLocaleDateString('sv-SE'),late=Math.round((new Date(today)-new Date(D.updatedAt.slice(0,10)))/864e5);
+ if(late>=1&&!(late<=3&&new Date().getDay()%6===0)&&!(late===1&&new Date().getHours()<12)){$('#err').style.display='block';$('#err').textContent=`마지막 갱신이 ${late}일 전입니다. 수집하는 PC가 꺼져 있었을 수 있습니다.`}
  const S=Object.entries(D.sources||{}).map(([k,v])=>`<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`);
  const kc=(D.krChanges||[]).slice(-3).reverse().map(([d,v])=>`${esc(d)} ${esc(v)}%`).join(' · ');
  if(kc)S.push(`<li><b>한국 금리 변경</b><span>최근: ${kc}</span></li>`);
@@ -295,7 +297,7 @@ async function load(){
  try{
   const d=await fetch(LOCAL?'/api/data':'data.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   if(!d.rows||!d.rows.length){$('#upd').textContent='아직 데이터가 없습니다. 첫 수집을 기다리는 중입니다(약 30초).';return false}
-  D=d;rows=d.rows;renderMeta();render();$('#err').style.display='none';return true;
+  D=d;rows=d.rows;$('#err').style.display='none';renderMeta();render();return true;
  }catch(e){
   $('#err').style.display='block';
   $('#err').textContent=location.protocol==='file:'?'이 파일을 직접 열면 데이터를 읽을 수 없습니다. 실행.bat으로 열어 주세요.':'데이터를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';

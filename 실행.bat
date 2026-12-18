@@ -8,9 +8,9 @@ echo.
 set PYTHONIOENCODING=utf-8
 where py >nul 2>nul
 if %errorlevel%==0 (
-  py -3 gold.py
+  py -3 gold.py --publish
 ) else (
-  python gold.py
+  python gold.py --publish
 )
 if errorlevel 1 (
   echo.
